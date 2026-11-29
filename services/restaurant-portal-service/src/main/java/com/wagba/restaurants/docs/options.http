@@ -1,0 +1,544 @@
+### ===== SETUP =====
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "ADMIN_PASSWORD_HERE" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner2@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner2", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken); %}
+
+### Restaurant R1 (owner1): approved at once
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Option Test R1", "phone": "+201009990001", "address": "1 Option Street" }
+
+> {% client.global.set("r1", response.body.id); %}
+
+###
+POST http://localhost:5002/admin/restaurants/{{r1}}/approve
+Authorization: Bearer {{adminToken}}
+
+### R1 menu: one category and two items
+POST http://localhost:5002/restaurants/{{r1}}/categories
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Pizza" }
+
+> {% client.global.set("cat1", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{r1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat1}}", "name": "Margherita", "priceMinor": 15000 }
+
+> {% client.global.set("item1", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{r1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat1}}", "name": "Pepperoni", "priceMinor": 18000 }
+
+> {% client.global.set("item2", response.body.id); %}
+
+### Restaurant R2 (owner2) stays Pending, with its own item and group
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Option Test R2", "phone": "+201009990002", "address": "2 Option Street" }
+
+> {% client.global.set("r2", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{r2}}/categories
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Sushi" }
+
+> {% client.global.set("cat2", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{r2}}/items
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat2}}", "name": "Salmon roll", "priceMinor": 9000 }
+
+> {% client.global.set("r2item", response.body.id); %}
+
+###
+POST http://localhost:5002/items/{{r2item}}/option-groups
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Sauce", "minSelections": 0, "maxSelections": 1, "options": [ { "name": "Soy" } ] }
+
+> {% client.global.set("r2group", response.body.id);
+    client.global.set("r2option", response.body.options[0].id); %}
+
+
+### ===== ACCESS RULES =====
+### 1) No token (expect 401)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Content-Type: application/json
+
+{ "name": "Nope" }
+
+### 2) Customer (expect 403)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "name": "Nope" }
+
+### 3) SuperAdmin does not manage menus (expect 403)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Nope" }
+
+
+### ===== CREATE GROUPS =====
+### 4) A required Size group with its options in one request (expect 201: required true, satisfiable true, 2 options)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Size", "minSelections": 1, "maxSelections": 1, "sortOrder": 1,
+  "options": [
+    { "name": "Small", "extraPriceMinor": 0, "sortOrder": 1 },
+    { "name": "Large", "extraPriceMinor": 2500, "sortOrder": 2 }
+  ] }
+
+> {% client.global.set("size", response.body.id);
+    client.global.set("large", response.body.options[1].id); %}
+
+### 5) An optional multi-choice group with no options yet (expect 201, required false, options empty)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Extras", "minSelections": 0, "maxSelections": 3, "sortOrder": 2 }
+
+> {% client.global.set("extras", response.body.id); %}
+
+### 6) Only a name (expect 201: min 0, max 1, required false)
+POST http://localhost:5002/items/{{item2}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Crust" }
+
+> {% client.global.set("crust", response.body.id); %}
+
+### 7) A required group with NO options is allowed but flagged (expect 201, satisfiable false)
+POST http://localhost:5002/items/{{item2}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Spice level", "minSelections": 1, "maxSelections": 1 }
+
+> {% client.global.set("spice", response.body.id); %}
+
+### 8) Same name, different letter case (expect 409)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "SIZE" }
+
+### 9) The same name on ANOTHER item is fine (expect 201)
+POST http://localhost:5002/items/{{item2}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Size", "minSelections": 1, "maxSelections": 1,
+  "options": [ { "name": "Medium" }, { "name": "XL", "extraPriceMinor": 4000 } ] }
+
+### 10) min above max (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad", "minSelections": 3, "maxSelections": 2 }
+
+### 11) maxSelections of 0 (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad", "maxSelections": 0 }
+
+### 12) Negative minSelections (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad", "minSelections": -1 }
+
+### 13) maxSelections above 30 (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad", "maxSelections": 31 }
+
+### 14) Blank name (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "   " }
+
+### 15) Repeated option names in the request (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Dupes", "options": [ { "name": "Cheese" }, { "name": "cheese" } ] }
+
+### 16) A negative extra price inside the request (expect 400)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad price", "options": [ { "name": "Cheese", "extraPriceMinor": -1 } ] }
+
+### 17) The failed requests above must NOT have left a half-created group behind
+GET http://localhost:5002/items/{{item1}}
+
+### 18) Another owner's item (expect 404 "Item not found")
+POST http://localhost:5002/items/{{r2item}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Hijack" }
+
+### 19) An item that does not exist gets the SAME 404 and message
+POST http://localhost:5002/items/00000000-0000-0000-0000-000000000000/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Ghost" }
+
+### 20) Not a UUID (expect 400)
+POST http://localhost:5002/items/abc/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "x" }
+
+
+### ===== UPDATE GROUPS =====
+### 21) Rename and reorder (expect 200)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Toppings", "sortOrder": 5 }
+
+### 22) Let customers pick up to 5 (expect 200, maxSelections 5)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "maxSelections": 5 }
+
+### 23) Raise min above the current max (expect 400)
+PATCH http://localhost:5002/option-groups/{{size}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "minSelections": 2 }
+
+### 24) Rename into an existing active group name (expect 409)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "size" }
+
+### 25) Same values again (expect 200, and NO new audit row or event)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Toppings", "maxSelections": 5 }
+
+### 26) Another owner (expect 404 "Option group not found")
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Hijacked" }
+
+### 27) Blank name (expect 400)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "  " }
+
+### 28) Fields that cannot change through PATCH are ignored (expect 200, itemId and active unchanged)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "itemId": "00000000-0000-0000-0000-000000000000", "active": false }
+
+
+### ===== OPTIONS =====
+### 29) Add an option with an extra price (expect 201)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Extra cheese", "extraPriceMinor": 1500, "sortOrder": 1 }
+
+> {% client.global.set("cheese", response.body.id); %}
+
+### 30) Only a name (expect 201, extraPriceMinor 0)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Olives" }
+
+> {% client.global.set("olives", response.body.id); %}
+
+### 31) Duplicate name, different case (expect 409)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "EXTRA CHEESE" }
+
+### 32) Negative extra price (expect 400)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Bad", "extraPriceMinor": -5 }
+
+### 33) Absurd extra price (expect 400)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Gold", "extraPriceMinor": 999999999999 }
+
+### 34) Blank name (expect 400)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "" }
+
+### 35) Another owner cannot add options (expect 404)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Hijack" }
+
+### 36) An unknown group (expect 404)
+POST http://localhost:5002/option-groups/00000000-0000-0000-0000-000000000000/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Ghost" }
+
+### 37) Change the price of Large (expect 200, extraPriceMinor 3000)
+PATCH http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "extraPriceMinor": 3000 }
+
+### 38) Same price again (expect 200, NO new event)
+PATCH http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "extraPriceMinor": 3000 }
+
+### 39) Rename into the name of another option in the group (expect 409)
+PATCH http://localhost:5002/options/{{olives}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "extra cheese" }
+
+### 40) Another owner (expect 404 "Option not found")
+PATCH http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "extraPriceMinor": 1 }
+
+### 41) Negative price on update (expect 400)
+PATCH http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "extraPriceMinor": -1 }
+
+
+### ===== PUBLIC VIEW =====
+### 42) The item with its groups and options, anonymous (expect 200)
+###     Size (required, Small + Large 3000), Toppings (max 5: Extra cheese 1500, Olives 0). No archived rows.
+GET http://localhost:5002/items/{{item1}}
+
+### 43) Same data inside the public menu
+GET http://localhost:5002/restaurants/{{r1}}/menu
+
+### 44) An item of a Pending restaurant, anonymous (expect 404)
+GET http://localhost:5002/items/{{r2item}}
+
+### 45) The same item for its owner (expect 200, with the Sauce group)
+GET http://localhost:5002/items/{{r2item}}
+Authorization: Bearer {{owner2}}
+
+### 46) Not a UUID (expect 400)
+GET http://localhost:5002/items/abc
+
+### 47) A broken token on the public endpoint (expect 401)
+GET http://localhost:5002/items/{{item1}}
+Authorization: Bearer not-a-real-token
+
+
+### ===== ARCHIVE =====
+### 48) Archive an option (expect 204)
+DELETE http://localhost:5002/options/{{olives}}
+Authorization: Bearer {{owner1}}
+
+### 49) Archive it again (expect 204, idempotent)
+DELETE http://localhost:5002/options/{{olives}}
+Authorization: Bearer {{owner1}}
+
+### 50) An archived option cannot be edited (expect 404 "Option not found")
+PATCH http://localhost:5002/options/{{olives}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Zombie" }
+
+### 51) Its name can be reused (expect 201)
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Olives", "extraPriceMinor": 500 }
+
+### 52) Another owner cannot archive (expect 404)
+DELETE http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner2}}
+
+### 53) Archive a whole group (expect 204), then again (expect 204)
+DELETE http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+
+###
+DELETE http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+
+### 54) The archived group and its options disappear from the public item (expect only Size)
+GET http://localhost:5002/items/{{item1}}
+
+### 55) An archived group cannot be edited, and no options can be added to it (expect 404 twice)
+PATCH http://localhost:5002/option-groups/{{extras}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Zombie" }
+
+###
+POST http://localhost:5002/option-groups/{{extras}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Zombie" }
+
+### 56) The name of an archived group can be reused (expect 201)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Toppings", "maxSelections": 2 }
+
+### 57) Archive item 2: its groups can no longer be touched (expect 204, then 404)
+DELETE http://localhost:5002/items/{{item2}}
+Authorization: Bearer {{owner1}}
+
+###
+PATCH http://localhost:5002/option-groups/{{crust}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Zombie" }
+
+### 58) The archived item is gone from the public (expect 404)
+GET http://localhost:5002/items/{{item2}}
+
+
+# >>> Run section A of docs/kan23-test-data.sql (suspends R1) <<<
+
+### ===== SUSPENDED RESTAURANT =====
+### 59) Every write is blocked (expect 409 for all four)
+POST http://localhost:5002/items/{{item1}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "While suspended" }
+
+###
+PATCH http://localhost:5002/option-groups/{{size}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "While suspended" }
+
+###
+POST http://localhost:5002/option-groups/{{size}}/options
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "While suspended" }
+
+###
+DELETE http://localhost:5002/options/{{large}}
+Authorization: Bearer {{owner1}}
+
+# >>> Run section B of docs/kan23-test-data.sql (restores R1) <<<
