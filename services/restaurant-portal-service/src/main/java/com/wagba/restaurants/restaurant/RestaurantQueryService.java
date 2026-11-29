@@ -12,7 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.wagba.restaurants.common.MenuNotFoundException;
+import com.wagba.restaurants.menu.dto.ItemDetailResponse;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.*;
@@ -115,6 +116,43 @@ public class RestaurantQueryService {
         boolean openNow = OpeningHours.isOpenAt(hours, ZoneId.of(r.getTimezone()), Instant.now());
 
         return new MenuResponse(r.getId(), r.getCurrency(), r.isAcceptingOrders(), openNow, result);
+    }
+
+    // ------------------------------------------------------------------ one item
+
+    @Transactional(readOnly = true)
+    public ItemDetailResponse getItem(UUID itemId, Viewer viewer) {
+        MenuItem item = menuItemRepository.findById(itemId)
+                .filter(MenuItem::isActive)
+                .orElseThrow(() -> new MenuNotFoundException("Item not found"));
+        Restaurant r = restaurantRepository.findById(item.getRestaurantId())
+                .filter(viewer::canSee)
+                .orElseThrow(() -> new MenuNotFoundException("Item not found"));
+        // an item inside an archived category stays hidden, like in the menu
+        categoryRepository.findById(item.getCategoryId())
+                .filter(Category::isActive)
+                .orElseThrow(() -> new MenuNotFoundException("Item not found"));
+
+        List<OptionGroup> groups = optionGroupRepository
+                .findByItemIdInAndActiveTrueOrderBySortOrderAscNameAsc(List.of(itemId));
+        List<UUID> groupIds = groups.stream().map(OptionGroup::getId).toList();
+        List<MenuOption> options = groupIds.isEmpty() ? List.of()
+                : menuOptionRepository.findByGroupIdInAndActiveTrueOrderBySortOrderAscNameAsc(groupIds);
+
+        Map<UUID, List<MenuResponse.OptionDto>> optionsByGroup = options.stream()
+                .collect(groupingBy(MenuOption::getGroupId, LinkedHashMap::new,
+                        mapping(o -> new MenuResponse.OptionDto(o.getId(), o.getName(), o.getExtraPriceMinor()),
+                                toList())));
+
+        List<MenuResponse.OptionGroupDto> groupDtos = groups.stream()
+                .map(g -> new MenuResponse.OptionGroupDto(g.getId(), g.getName(), g.getMinSelections(),
+                        g.getMaxSelections(), g.getMinSelections() > 0,
+                        optionsByGroup.getOrDefault(g.getId(), List.of())))
+                .toList();
+
+        return new ItemDetailResponse(item.getId(), item.getRestaurantId(), item.getCategoryId(), item.getName(),
+                item.getDescription(), item.getPriceMinor(), r.getCurrency(), item.getImageUrl(),
+                item.isAvailable(), item.getVersion(), groupDtos);
     }
 
     // --------------------------------------------------------------- helpers
