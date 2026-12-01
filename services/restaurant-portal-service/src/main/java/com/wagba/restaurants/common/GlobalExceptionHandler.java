@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
+import com.wagba.restaurants.quote.QuoteRejectedException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -89,6 +89,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDuplicateName(DuplicateNameException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setTitle("Name already in use");
+        return pd;
+    }
+
+    @ExceptionHandler(QuoteRejectedException.class)
+    public ProblemDetail handleQuoteRejected(QuoteRejectedException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422),
+                "The order cannot be priced: " + ex.getProblems().size() + " problem(s)");
+        pd.setTitle("Quote rejected");
+        pd.setProperty("errors", ex.getProblems());
         return pd;
     }
 }
