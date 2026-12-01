@@ -1,0 +1,514 @@
+@internalKey = dev-internal-key-change-me-0123456789
+
+### ===== SETUP =====
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "ADMIN_PASSWORD_HERE" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner2@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner2", response.body.accessToken); %}
+
+### Q1 (owner1): approved, open 24 hours every day
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Quote Test Q1", "phone": "+201006660001", "address": "1 Quote Street" }
+
+> {% client.global.set("q1", response.body.id); %}
+
+###
+POST http://localhost:5002/admin/restaurants/{{q1}}/approve
+Authorization: Bearer {{adminToken}}
+
+###
+PUT http://localhost:5002/restaurants/{{q1}}/working-hours
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "hours": [
+  { "dayOfWeek": 1, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 2, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 3, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 4, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 5, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 6, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 7, "opensAt": "00:00", "closesAt": "00:00" } ] }
+
+###
+POST http://localhost:5002/restaurants/{{q1}}/categories
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Pizza" }
+
+> {% client.global.set("cat", response.body.id); %}
+
+### Margherita 150.00 with a required Size and an optional Toppings group
+POST http://localhost:5002/restaurants/{{q1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Margherita", "priceMinor": 15000 }
+
+> {% client.global.set("pizza", response.body.id); %}
+
+###
+POST http://localhost:5002/items/{{pizza}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Size", "minSelections": 1, "maxSelections": 1, "sortOrder": 1,
+  "options": [ { "name": "Small", "extraPriceMinor": 0, "sortOrder": 1 },
+    { "name": "Large", "extraPriceMinor": 2500, "sortOrder": 2 } ] }
+
+> {% client.global.set("sizeG", response.body.id);
+    client.global.set("small", response.body.options[0].id);
+    client.global.set("large", response.body.options[1].id); %}
+
+###
+POST http://localhost:5002/items/{{pizza}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Toppings", "minSelections": 0, "maxSelections": 3, "sortOrder": 2,
+  "options": [ { "name": "Cheese", "extraPriceMinor": 1500, "sortOrder": 1 },
+    { "name": "Olives", "extraPriceMinor": 500, "sortOrder": 2 },
+    { "name": "Mushrooms", "extraPriceMinor": 700, "sortOrder": 3 },
+    { "name": "Onions", "extraPriceMinor": 300, "sortOrder": 4 } ] }
+
+> {% client.global.set("cheese", response.body.options[0].id);
+    client.global.set("olives", response.body.options[1].id);
+    client.global.set("mush", response.body.options[2].id);
+    client.global.set("onion", response.body.options[3].id); %}
+
+### Cola 30.00 (no options), Pepperoni (sold out), Old Special (archived), Spice (required group without options)
+POST http://localhost:5002/restaurants/{{q1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Cola", "priceMinor": 3000 }
+
+> {% client.global.set("cola", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{q1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Pepperoni", "priceMinor": 18000, "available": false }
+
+> {% client.global.set("pep", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{q1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Old Special", "priceMinor": 9000 }
+
+> {% client.global.set("old", response.body.id); %}
+
+###
+DELETE http://localhost:5002/items/{{old}}
+Authorization: Bearer {{owner1}}
+
+###
+POST http://localhost:5002/restaurants/{{q1}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Spicy", "priceMinor": 12000 }
+
+> {% client.global.set("spicy", response.body.id); %}
+
+###
+POST http://localhost:5002/items/{{spicy}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Spice level", "minSelections": 1, "maxSelections": 1 }
+
+### Q2 (owner2) stays Pending, with an item and a group of its own
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Quote Test Q2", "phone": "+201006660002", "address": "2 Quote Street" }
+
+> {% client.global.set("q2", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{q2}}/categories
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Sushi" }
+
+> {% client.global.set("cat2", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{q2}}/items
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat2}}", "name": "Salmon roll", "priceMinor": 9000 }
+
+> {% client.global.set("q2item", response.body.id); %}
+
+###
+POST http://localhost:5002/items/{{q2item}}/option-groups
+Authorization: Bearer {{owner2}}
+Content-Type: application/json
+
+{ "name": "Sauce", "options": [ { "name": "Soy" } ] }
+
+> {% client.global.set("q2option", response.body.options[0].id); %}
+
+
+### ===== ACCESS RULES =====
+### 1) No key (expect 401 problem+json)
+POST http://localhost:5002/internal/catalog/quote
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 2) Wrong key (expect 401)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: not-the-key
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 3) A user's token instead of the key (expect 401: tokens open nothing here)
+POST http://localhost:5002/internal/catalog/quote
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 4) Even the admin's token (expect 401)
+POST http://localhost:5002/internal/catalog/quote
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 5) The internal key opens nothing outside /internal (expect 401)
+GET http://localhost:5002/restaurants/mine
+X-Internal-Key: {{internalKey}}
+
+### 6) The right key (expect 200)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 7) A GET on the quote URL (expect 405, not 500)
+GET http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+
+
+### ===== PRICING =====
+### 8) Cola x3 (expect unitPriceMinor 3000, lineTotalMinor 9000, subtotalMinor 9000, options empty)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 3 } ] }
+
+### 9) Margherita x2 with Large and Cheese, listed in the WRONG order
+###    (expect options Large then Cheese, optionsUnitTotalMinor 4000, unitPriceMinor 19000, lineTotalMinor 38000)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 2, "optionIds": ["{{cheese}}", "{{large}}"] } ] }
+
+### 10) The same item in two lines plus a drink (expect 15000 + 58500 + 3000 = subtotalMinor 76500)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [
+  { "itemId": "{{pizza}}", "quantity": 1, "optionIds": ["{{small}}"] },
+  { "itemId": "{{pizza}}", "quantity": 3, "optionIds": ["{{large}}", "{{cheese}}", "{{olives}}"] },
+  { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 11) Prices sent by the client are ignored (expect 3000, never 1)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1, "priceMinor": 1, "name": "Free cola" } ] }
+
+### 12) A missing optionIds list means "no options" (expect 200)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 2 } ] }
+
+
+### ===== INVALID REQUESTS (400) =====
+### 13) No items (expect 400)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [] }
+
+### 14) Missing restaurantId (expect 400)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 15) Quantity 0 (expect 400, errors for items[0].quantity)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 0 } ] }
+
+### 16) Quantity 100 (expect 400)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 100 } ] }
+
+### 17) Not a UUID (expect 400, not 500)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "abc", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 18) The same option twice in one line (expect 400)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1, "optionIds": ["{{small}}", "{{small}}"] } ] }
+
+### 19) A null inside optionIds (expect 400)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1, "optionIds": [null] } ] }
+
+### 20) Broken JSON (expect 400, not 500)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId":
+
+
+### ===== REJECTED QUOTES (404 / 422) =====
+### 21) Unknown restaurant (expect 404)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "00000000-0000-0000-0000-000000000000", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 22) A Pending restaurant (expect 422, RESTAURANT_UNAVAILABLE only)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q2}}", "items": [ { "itemId": "{{q2item}}", "quantity": 1 } ] }
+
+### 23) A sold-out item (expect 422, ITEM_UNAVAILABLE, lineIndex 0)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pep}}", "quantity": 1 } ] }
+
+### 24) An archived item (expect 422, ITEM_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{old}}", "quantity": 1 } ] }
+
+### 25) An item of ANOTHER restaurant (expect 422, ITEM_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{q2item}}", "quantity": 1 } ] }
+
+### 26) An item that does not exist (expect 422, ITEM_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "00000000-0000-0000-0000-000000000000", "quantity": 1 } ] }
+
+### 27) The required Size was not chosen (expect 422, OPTION_SELECTION_TOO_FEW with the group id)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1 } ] }
+
+### 28) Two sizes (expect 422, OPTION_SELECTION_TOO_MANY)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1, "optionIds": ["{{small}}", "{{large}}"] } ] }
+
+### 29) Four toppings when the maximum is 3 (expect 422, OPTION_SELECTION_TOO_MANY)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1,
+  "optionIds": ["{{small}}", "{{cheese}}", "{{olives}}", "{{mush}}", "{{onion}}"] } ] }
+
+### 30) An option of ANOTHER item (expect 422, OPTION_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1, "optionIds": ["{{small}}", "{{q2option}}"] } ] }
+
+### 31) An option that does not exist (expect 422, OPTION_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 1, "optionIds": ["{{small}}", "00000000-0000-0000-0000-000000000000"] } ] }
+
+### 32) An item whose required group has no options at all (expect 422, OPTION_GROUP_UNSATISFIABLE)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{spicy}}", "quantity": 1 } ] }
+
+### 33) Every problem of every line at once
+###     (expect 4 errors, lineIndex 0 ITEM_UNAVAILABLE, 1 OPTION_SELECTION_TOO_FEW, 2 ITEM_NOT_FOUND, 3 OPTION_GROUP_UNSATISFIABLE)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [
+  { "itemId": "{{pep}}", "quantity": 1 },
+  { "itemId": "{{pizza}}", "quantity": 1 },
+  { "itemId": "{{old}}", "quantity": 1 },
+  { "itemId": "{{spicy}}", "quantity": 1 } ] }
+
+
+### ===== THE PRICE ALWAYS COMES FROM THE DATABASE =====
+### 34) The owner raises the price of Margherita to 160.00
+PATCH http://localhost:5002/items/{{pizza}}
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "priceMinor": 16000 }
+
+### 35) The same quote as request 9 (expect unitBasePriceMinor 16000 now, lineTotalMinor 40000)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 2, "optionIds": ["{{cheese}}", "{{large}}"] } ] }
+
+### 36) The owner archives the Cheese option
+DELETE http://localhost:5002/options/{{cheese}}
+Authorization: Bearer {{owner1}}
+
+### 37) Quoting with Cheese now fails (expect 422, OPTION_NOT_FOUND)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{pizza}}", "quantity": 2, "optionIds": ["{{cheese}}", "{{large}}"] } ] }
+
+
+### ===== RESTAURANT LEVEL =====
+### 38) The owner stops accepting orders
+PUT http://localhost:5002/restaurants/{{q1}}/availability
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "acceptingOrders": false }
+
+### 39) Quote (expect 422, RESTAURANT_NOT_ACCEPTING_ORDERS)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 40) Restore it, then remove all working hours
+PUT http://localhost:5002/restaurants/{{q1}}/availability
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "acceptingOrders": true }
+
+###
+PUT http://localhost:5002/restaurants/{{q1}}/working-hours
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "hours": [] }
+
+### 41) Quote (expect 422, RESTAURANT_CLOSED)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+### 42) Both reasons at once: stop accepting orders again (expect 2 errors on the next quote)
+PUT http://localhost:5002/restaurants/{{q1}}/availability
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "acceptingOrders": false }
+
+###
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+
+# >>> Run section A of docs/kan24-test-data.sql (suspends the owner of Q1) <<<
+
+### 43) Back to normal, then the owner gets suspended: the restaurant is unavailable (expect 422, RESTAURANT_UNAVAILABLE)
+POST http://localhost:5002/internal/catalog/quote
+X-Internal-Key: {{internalKey}}
+Content-Type: application/json
+
+{ "restaurantId": "{{q1}}", "items": [ { "itemId": "{{cola}}", "quantity": 1 } ] }
+
+# >>> Run section B (restores everything) <<<
