@@ -1,0 +1,44 @@
+### Login (users-service must be running)
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "ADMIN_PASSWORD_HERE" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### 1) Create a restaurant -> RestaurantSubmitted
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Outbox Test", "phone": "+201001110001", "address": "1 Outbox Street" }
+
+> {% client.global.set("rid", response.body.id); %}
+
+### 2) Approve it -> RestaurantApproved
+POST http://localhost:5002/admin/restaurants/{{rid}}/approve
+Authorization: Bearer {{adminToken}}
+
+### 3) Stop accepting orders -> RestaurantAvailabilityChanged
+PUT http://localhost:5002/restaurants/{{rid}}/availability
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "acceptingOrders": false }
+
+# >>> Stop the RabbitMQ service now (services.msc), then run request 4 <<<
+
+### 4) RabbitMQ is down: the request must still succeed (expect 201)
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Outbox While Down", "phone": "+201001110002", "address": "2 Outbox Street" }
