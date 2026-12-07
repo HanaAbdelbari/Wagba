@@ -1,0 +1,76 @@
+### Setup: logins (users-service must be running too)
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "ADMIN_PASSWORD_HERE" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken);
+    client.global.set("owner1Id", response.body.user.id); %}
+
+### A restaurant to watch (approved at once)
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Consumer Test A", "phone": "+201003330001", "address": "1 Consumer Street" }
+
+> {% client.global.set("a", response.body.id); %}
+
+###
+POST http://localhost:5002/admin/restaurants/{{a}}/approve
+Authorization: Bearer {{adminToken}}
+
+### 1) Visible to everyone (expect 200)
+GET http://localhost:5002/restaurants/{{a}}
+
+### 2) Suspend its OWNER in users-service (expect 200)
+PATCH http://localhost:5001/admin/users/{{owner1Id}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "Suspended", "reason": "Testing the consumer" }
+
+# >>> wait 3 seconds <<<
+
+### 3) Hidden now (expect 404)
+GET http://localhost:5002/restaurants/{{a}}
+
+### 4) The owner still sees it, flagged hidden (expect publiclyVisible false)
+GET http://localhost:5002/restaurants/mine
+Authorization: Bearer {{owner1}}
+
+### 5) The suspended owner still holds a valid token and creates ANOTHER restaurant
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Consumer Test B", "phone": "+201003330002", "address": "2 Consumer Street" }
+
+> {% client.global.set("b", response.body.id); %}
+
+### 6) The new one starts hidden too (expect ownerSuspended true)
+GET http://localhost:5002/admin/restaurants/{{b}}
+Authorization: Bearer {{adminToken}}
+
+### 7) Reactivate the owner (expect 200)
+PATCH http://localhost:5001/admin/users/{{owner1Id}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "Active", "reason": "Test finished" }
+
+# >>> wait 3 seconds <<<
+
+### 8) Visible again (expect 200)
+GET http://localhost:5002/restaurants/{{a}}
+
+### 9) B was never approved, so it stays hidden (expect 404)
+GET http://localhost:5002/restaurants/{{b}}
