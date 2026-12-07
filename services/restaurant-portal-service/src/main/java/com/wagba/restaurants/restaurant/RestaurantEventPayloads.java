@@ -48,4 +48,12 @@ public final class RestaurantEventPayloads {
         p.put("reason", reason);
         return p;
     }
+
+    /** Snapshot plus the visibility flags, for consumers that only care whether the restaurant is shown. */
+    public static Map<String, Object> visibility(Restaurant r) {
+        Map<String, Object> p = snapshot(r);
+        p.put("ownerSuspended", r.isOwnerSuspended());
+        p.put("publiclyVisible", r.isPubliclyVisible());
+        return p;
+    }
 }
