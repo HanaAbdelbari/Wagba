@@ -5,6 +5,7 @@ import com.wagba.restaurants.common.InvalidRequestException;
 import com.wagba.restaurants.common.RestaurantNotFoundException;
 import com.wagba.restaurants.common.RestaurantStateException;
 import com.wagba.restaurants.outbox.OutboxService;
+import com.wagba.restaurants.owner.OwnerStatusRepository;
 import com.wagba.restaurants.restaurant.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class RestaurantService {
     private final WorkingHoursRepository workingHoursRepository;
     private final AuditService auditService;
     private final OutboxService outboxService;
+    private final OwnerStatusRepository ownerStatusRepository;
 
     // ------------------------------------------------------------------ create
 
@@ -55,6 +57,8 @@ public class RestaurantService {
         r.setLongitude(scale(request.longitude()));
         r.setTimezone(resolveTimezone(request.timezone()));
         r.setCurrency(resolveCurrency(request.currency()));
+        r.setOwnerSuspended(ownerStatusRepository.existsByUserIdAndSuspendedTrue(ownerId));
+
         restaurantRepository.saveAndFlush(r); // status is Pending by default
 
         auditService.record(ownerId, r.getId(), ENTITY, r.getId(), "RESTAURANT_SUBMITTED",
