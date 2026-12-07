@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "wagba.consumers", name = "enabled", havingValue = "true", matchIfMissing = true)
+//how to deal with messages
 public class UserEventListener {
 
     private final UserStatusEventParser parser;
