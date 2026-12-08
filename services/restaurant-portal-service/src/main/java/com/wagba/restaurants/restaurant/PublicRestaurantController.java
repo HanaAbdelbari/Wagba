@@ -3,6 +3,7 @@ package com.wagba.restaurants.restaurant;
 import com.wagba.restaurants.common.PageResponse;
 import com.wagba.restaurants.menu.dto.MenuResponse;
 import com.wagba.restaurants.restaurant.dto.PublicRestaurantResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/restaurants")
 @RequiredArgsConstructor
+@Tag(name = "Restaurants (public)")
 public class PublicRestaurantController {
 
     private final RestaurantQueryService service;

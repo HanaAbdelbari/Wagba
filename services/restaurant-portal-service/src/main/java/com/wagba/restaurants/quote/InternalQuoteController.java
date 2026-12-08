@@ -1,5 +1,7 @@
 package com.wagba.restaurants.quote;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,9 +13,13 @@ import org.springframework.web.bind.annotation.RestController;
  * Called by Orders Service only. Protected by the internal key (see SecurityConfig),
  * and it must never be routed through the API Gateway.
  */
+
 @RestController
+
+@Tag(name = "Internal - Quote") @SecurityRequirement(name = "internal-key")
 @RequestMapping("/internal/catalog")
 @RequiredArgsConstructor
+
 public class InternalQuoteController {
 
     private final QuoteService service;

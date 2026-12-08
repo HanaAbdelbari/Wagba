@@ -1,6 +1,7 @@
 package com.wagba.restaurants.restaurant;
 
 import com.wagba.restaurants.restaurant.dto.*;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/restaurants")
 @RequiredArgsConstructor
+@Tag(name = "Restaurants (owner)")
 public class RestaurantController {
 
     private final RestaurantService service;

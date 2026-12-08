@@ -1,6 +1,7 @@
 package com.wagba.restaurants.menu;
 
 import com.wagba.restaurants.menu.dto.*;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,7 @@ import java.util.UUID;
 /** Option groups and options for restaurant owners. Ownership is checked in OptionService. */
 @RestController
 @RequiredArgsConstructor
+@Tag(name = "Option groups and options")
 public class OptionManagementController {
 
     private final OptionService service;

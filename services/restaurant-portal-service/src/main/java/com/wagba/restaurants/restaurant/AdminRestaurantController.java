@@ -4,6 +4,7 @@ import com.wagba.restaurants.common.PageResponse;
 import com.wagba.restaurants.restaurant.dto.AdminRestaurantResponse;
 import com.wagba.restaurants.restaurant.dto.ReasonRequest;
 import com.wagba.restaurants.restaurant.dto.ReviewNoteRequest;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/admin/restaurants")
 @RequiredArgsConstructor
+@Tag(name = "Admin - Restaurants")
 public class AdminRestaurantController {
 
     private final AdminRestaurantService service;

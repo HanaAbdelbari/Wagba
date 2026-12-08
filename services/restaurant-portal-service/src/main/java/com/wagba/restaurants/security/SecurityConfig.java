@@ -67,6 +67,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // owner endpoints: RestaurantUser only. Ownership of the specific restaurant is checked in the service.
                         .requestMatchers(HttpMethod.POST, "/restaurants").hasRole("RestaurantUser")
                         .requestMatchers(HttpMethod.GET, "/restaurants/mine").hasRole("RestaurantUser")
