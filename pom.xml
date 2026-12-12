@@ -19,6 +19,7 @@
     <modules>
         <module>services/users-service</module>
         <module>services/restaurant-portal-service</module>
+        <module>services/orders-service</module>
     </modules>
 
     <properties>
