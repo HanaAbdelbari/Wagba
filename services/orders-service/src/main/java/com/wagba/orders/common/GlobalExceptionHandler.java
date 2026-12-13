@@ -47,4 +47,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         pd.setTitle("Internal server error");
         return pd;
     }
+
+    @ExceptionHandler(IllegalOrderTransitionException.class)
+    public ProblemDetail handleIllegalTransition(IllegalOrderTransitionException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Not allowed in the current order status");
+        return pd;
+    }
 }
