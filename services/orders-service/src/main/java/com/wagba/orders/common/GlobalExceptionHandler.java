@@ -1,5 +1,8 @@
 package com.wagba.orders.common;
 
+import com.wagba.orders.quote.CatalogUnavailableException;
+import com.wagba.orders.quote.QuoteRejectedException;
+import com.wagba.orders.quote.QuoteRestaurantNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -52,6 +55,33 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleIllegalTransition(IllegalOrderTransitionException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setTitle("Not allowed in the current order status");
+        return pd;
+    }
+
+    @ExceptionHandler(QuoteRejectedException.class)
+    public ProblemDetail handleQuoteRejected(QuoteRejectedException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422),
+                "The order cannot be placed: " + ex.getProblems().size() + " problem(s)");
+        pd.setTitle("Order cannot be priced");
+        pd.setProperty("errors", ex.getProblems());
+        return pd;
+    }
+
+    @ExceptionHandler(QuoteRestaurantNotFoundException.class)
+    public ProblemDetail handleRestaurantNotFound(QuoteRestaurantNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Restaurant not found");
+        return pd;
+    }
+
+    // the details are in the log, the customer only needs to know it is not their fault and may be retried
+    @ExceptionHandler(CatalogUnavailableException.class)
+    public ProblemDetail handleCatalogUnavailable(CatalogUnavailableException ex) {
+        log.warn("Catalog unavailable: {}", ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "We could not price your order right now. Please try again in a moment.");
+        pd.setTitle("Service temporarily unavailable");
+        pd.setProperty("retryable", true);
         return pd;
     }
 }
