@@ -1,0 +1,156 @@
+@key = demo-key-run-001
+# change the number in the key before every run, it is the idempotency key of the first order
+
+### Setup: logins
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "ADMIN_PASSWORD_HERE" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### Setup: an approved restaurant that is open all day, with one item that has a Size option
+POST http://localhost:5002/restaurants
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Order Demo Pizza", "phone": "+201004440001", "address": "1 Demo Street" }
+
+> {% client.global.set("rid", response.body.id); %}
+
+###
+POST http://localhost:5002/admin/restaurants/{{rid}}/approve
+Authorization: Bearer {{adminToken}}
+
+###
+PUT http://localhost:5002/restaurants/{{rid}}/working-hours
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "hours": [
+  { "dayOfWeek": 1, "opensAt": "00:00", "closesAt": "00:00" }, { "dayOfWeek": 2, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 3, "opensAt": "00:00", "closesAt": "00:00" }, { "dayOfWeek": 4, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 5, "opensAt": "00:00", "closesAt": "00:00" }, { "dayOfWeek": 6, "opensAt": "00:00", "closesAt": "00:00" },
+  { "dayOfWeek": 7, "opensAt": "00:00", "closesAt": "00:00" } ] }
+
+###
+POST http://localhost:5002/restaurants/{{rid}}/categories
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Pizza" }
+
+> {% client.global.set("cat", response.body.id); %}
+
+###
+POST http://localhost:5002/restaurants/{{rid}}/items
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "categoryId": "{{cat}}", "name": "Margherita", "priceMinor": 15000 }
+
+> {% client.global.set("item", response.body.id); %}
+
+###
+POST http://localhost:5002/items/{{item}}/option-groups
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "name": "Size", "minSelections": 1, "maxSelections": 1,
+  "options": [ { "name": "Small", "extraPriceMinor": 0 }, { "name": "Large", "extraPriceMinor": 2500 } ] }
+
+> {% client.global.set("large", response.body.options[1].id); %}
+
+
+### 1) Place an order: 2 x (150.00 + Large 25.00) = 350.00 + delivery 15.00
+###    expect 201, status PendingPayment, subtotalMinor 35000, totalMinor 36500, Location header
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 2, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street", "city": "Cairo" },
+  "customerNote": "Extra napkins" }
+
+### 2) The same request again (expect 200, header Idempotent-Replayed true, the same id)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 2, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street", "city": "Cairo" },
+  "customerNote": "Extra napkins" }
+
+### 3) The same key with quantity 3 (expect 409)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 3, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street", "city": "Cairo" },
+  "customerNote": "Extra napkins" }
+
+### 4) A required option is missing (expect 422 OPTION_SELECTION_TOO_FEW, from restaurant-portal)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}-missing-size
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 1 } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### 5) No Idempotency-Key (expect 400)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### 6) Unknown restaurant (expect 404 "Restaurant not found")
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}-unknown
+Content-Type: application/json
+
+{ "restaurantId": "00000000-0000-0000-0000-000000000000",
+  "items": [ { "itemId": "{{item}}", "quantity": 1 } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### >>> Now STOP restaurant-portal-service and send request 7 <<<
+
+### 7) The catalog is down (expect 503 with retryable true after about 2 seconds of retries, and nothing saved)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: {{key}}-down
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}",
+  "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### >>> Start restaurant-portal-service again, and send request 7 once more: now it must give 201 <<<
