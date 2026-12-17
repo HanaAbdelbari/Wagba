@@ -1,0 +1,68 @@
+### Logins
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken);
+    client.global.set("customerId", response.body.user.id); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "admin@wagba.com", "password": "Wagba-Admin-2026!" }
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### Two orders (the key is generated, so it can be run again and again)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan34-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 2, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street", "city": "Cairo" } }
+
+> {% client.global.set("oid", response.body.id); %}
+
+###
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan34-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### 1) My orders: newest first, itemCount, itemPreview, paymentExpiresAt, and NO address
+GET http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+
+### 2) Filter that matches nothing (expect totalElements 0)
+GET http://localhost:5004/orders?status=Cancelled
+Authorization: Bearer {{customer}}
+
+### 3) Details of the first order: lines, the Large option, the address
+GET http://localhost:5004/orders/{{oid}}
+Authorization: Bearer {{customer}}
+
+### 4) Its timeline: one row, PendingPayment, source Customer
+GET http://localhost:5004/orders/{{oid}}/timeline
+Authorization: Bearer {{customer}}
+
+### 5) The admin searches by customer (expect the same orders, with customerId and paidAt)
+GET http://localhost:5004/admin/orders?customerId={{customerId}}
+Authorization: Bearer {{adminToken}}
+
+### 6) The admin opens one order (customerId, version, timeline with actorUserId)
+GET http://localhost:5004/admin/orders/{{oid}}
+Authorization: Bearer {{adminToken}}
+
+### 7) Roles: the customer on the admin area (403), the admin on the customer area (403)
+GET http://localhost:5004/admin/orders
+Authorization: Bearer {{customer}}
+
+###
+GET http://localhost:5004/orders
+Authorization: Bearer {{adminToken}}
