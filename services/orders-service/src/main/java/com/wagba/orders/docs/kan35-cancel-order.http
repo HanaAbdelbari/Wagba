@@ -1,0 +1,75 @@
+### Login
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken); %}
+
+### An order to cancel
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan35-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid", response.body.id); %}
+
+### 1) Cancel it (expect 200, status Cancelled, cancellationReason "Ordered by mistake")
+POST http://localhost:5004/orders/{{oid}}/cancel
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "reason": "Ordered by mistake" }
+
+### 2) Cancel again (expect 200, nothing changes, the reason stays the first one)
+POST http://localhost:5004/orders/{{oid}}/cancel
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "reason": "A different reason" }
+
+### 3) The timeline now has 2 rows: PendingPayment, then Cancelled (source Customer)
+GET http://localhost:5004/orders/{{oid}}/timeline
+Authorization: Bearer {{customer}}
+
+### 4) Another order, then pretend the restaurant accepted it: run the SQL of section A below, then cancel (expect 409)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan35-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid2", response.body.id); %}
+
+### >>> Section A of docs/kan35-test-data.sql: mark that order paid and Accepted <<<
+
+###
+POST http://localhost:5004/orders/{{oid2}}/cancel
+Authorization: Bearer {{customer}}
+
+### 5) A third order, paid but not yet accepted (section B), then cancel: expect 200, and the event must say paid = true
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan35-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid3", response.body.id); %}
+
+### >>> Section B of docs/kan35-test-data.sql: mark that order paid <<<
+
+###
+POST http://localhost:5004/orders/{{oid3}}/cancel
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "reason": "Changed my mind after paying" }
+
+### >>> Section C of docs/kan35-test-data.sql: see the OrderCancelled events <<<
