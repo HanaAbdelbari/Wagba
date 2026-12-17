@@ -1,10 +1,7 @@
 package com.wagba.orders.order;
 
 import com.wagba.orders.common.PageResponse;
-import com.wagba.orders.order.dto.CreateOrderRequest;
-import com.wagba.orders.order.dto.OrderResponse;
-import com.wagba.orders.order.dto.OrderSummaryResponse;
-import com.wagba.orders.order.dto.TimelineEntryResponse;
+import com.wagba.orders.order.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +27,7 @@ public class OrderController {
 
     private final OrderCreationService creation;
     private final OrderQueryService queries;
+    private final OrderCancellationService cancellation;
 
     /** 201 for a new order, 200 (with Idempotent-Replayed: true) when the same request was already placed. */
     @PostMapping
@@ -63,6 +61,14 @@ public class OrderController {
     @GetMapping("/{id}/timeline")
     public List<TimelineEntryResponse> timeline(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return queries.timelineOfMine(customerId(jwt), id);
+    }
+
+    /** The body is optional: an empty POST cancels without a reason. */
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                @Valid @RequestBody(required = false) CancelOrderRequest request) {
+        return OrderResponse.from(
+                cancellation.cancel(customerId(jwt), id, request == null ? null : request.reason()));
     }
 
     private static UUID customerId(Jwt jwt) {
