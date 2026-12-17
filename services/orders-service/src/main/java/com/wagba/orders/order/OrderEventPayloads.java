@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.time.Instant;
 
 /** Event payloads hold strings, numbers and booleans only. No phone number and no address. */
 public final class OrderEventPayloads {
@@ -56,6 +57,26 @@ public final class OrderEventPayloads {
         p.put("totalMinor", o.getTotalMinor());
         p.put("paymentExpiresAt", o.getPaymentExpiresAt().toString());
         p.put("items", lines);
+        return p;
+    }
+
+    /** Tells Payments whether money was collected, so it can start the refund. */
+    public static Map<String, Object> cancelled(Order o, OrderStatus previous, OrderSource by, String reason) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("orderId", o.getId().toString());
+        p.put("orderNumber", o.getOrderNumber());
+        p.put("customerId", o.getCustomerId().toString());
+        p.put("restaurantId", o.getRestaurantId().toString());
+        p.put("restaurantName", o.getRestaurantName());
+        p.put("previousStatus", previous.name());
+        p.put("status", o.getStatus().name());
+        p.put("cancelledBy", by.name());
+        p.put("reason", reason);
+        p.put("paid", o.isPaid());
+        p.put("paidAt", o.getPaidAt() == null ? null : o.getPaidAt().toString());
+        p.put("currency", o.getCurrency());
+        p.put("totalMinor", o.getTotalMinor());
+        p.put("refundAmountMinor", o.isPaid() ? o.getTotalMinor() : 0L);
         return p;
     }
 }
