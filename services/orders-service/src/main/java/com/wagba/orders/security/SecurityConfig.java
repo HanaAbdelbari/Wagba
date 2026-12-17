@@ -34,15 +34,15 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        // placing an order: customers, and restaurant owners who also order food with the same account
-                        .requestMatchers(HttpMethod.POST, "/orders").hasAnyRole("Customer", "RestaurantUser")
+                        // a customer's own orders: placing, reading, cancelling.
+                        // A restaurant owner may also order food with the same account.
+                        .requestMatchers("/orders", "/orders/**").hasAnyRole("Customer", "RestaurantUser")
                         // restaurant dashboard: ownership of the restaurant is checked in the service
                         .requestMatchers("/restaurant/**", "/restaurants/*/orders").hasRole("RestaurantUser")
                         .requestMatchers("/admin/**").hasRole("SuperAdmin")
-                        // everything else (viewing and cancelling an order): any signed-in user,
-                        // the service decides whose order it may see
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth -> oauth
