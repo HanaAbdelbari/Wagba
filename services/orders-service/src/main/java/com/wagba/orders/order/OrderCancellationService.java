@@ -31,6 +31,7 @@ public class OrderCancellationService {
         orders.findByIdAndCustomerId(orderId, customerId).orElseThrow(OrderNotFoundException::new);
 
         // 2. Lock the row and read it again: whatever happens next sees the newest status.
+        //Pessimistic Write Lock is in repository
         Order order = orders.findByIdForUpdate(orderId).orElseThrow(OrderNotFoundException::new);
 
         OrderStatus before = order.getStatus();
