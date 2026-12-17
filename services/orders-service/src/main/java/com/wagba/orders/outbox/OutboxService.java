@@ -1,8 +1,7 @@
 package com.wagba.orders.outbox;
 
-import com.wagba.orders.common.CorrelationIdFilter;
+import com.wagba.orders.common.Correlation;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,14 +26,9 @@ public class OutboxService {
         m.setAggregateId(aggregateId);
         m.setAggregateVersion(aggregateVersion);
         m.setEventType(eventType);
-        m.setCorrelationId(currentCorrelationId());
+        m.setCorrelationId(Correlation.currentId());
         m.setPayload(payload);
         m.setOccurredAt(Instant.now());
         repository.save(m);
-    }
-
-    private static UUID currentCorrelationId() {
-        String id = MDC.get(CorrelationIdFilter.MDC_KEY);
-        return id == null ? null : UUID.fromString(id);
     }
 }
