@@ -1,0 +1,38 @@
+### Login
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken); %}
+
+### 1) Place an order -> event order.created
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan40-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid", response.body.id); %}
+
+### 2) Cancel it -> event order.cancelled
+POST http://localhost:5004/orders/{{oid}}/cancel
+Authorization: Bearer {{customer}}
+Content-Type: application/json
+
+{ "reason": "Testing the outbox" }
+
+### >>> Stop the RabbitMQ service (services.msc), then place request 3 <<<
+
+### 3) RabbitMQ is down: the order must still be created (expect 201)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan40-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+### >>> Start RabbitMQ again: within seconds the waiting event is published <<<
