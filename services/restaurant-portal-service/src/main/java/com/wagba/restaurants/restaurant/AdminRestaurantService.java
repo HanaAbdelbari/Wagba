@@ -14,10 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.EnumSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -112,6 +109,21 @@ public class AdminRestaurantService {
                 RestaurantEventPayloads.reviewed(r, before, adminId, cleanReason));
 
         return AdminRestaurantResponse.from(r);
+    }
+
+    /**
+     * Writes the current picture of every restaurant to the outbox as a RestaurantSnapshot event.
+     * A consumer that started late (or lost its data) uses it to catch up. Repeating it is harmless:
+     * a consumer ignores a snapshot that is not newer than what it already has.
+     */
+    @Transactional
+    public int republishAll() {
+        List<Restaurant> all = restaurantRepository.findAll(Sort.by("createdAt"));
+        for (Restaurant r : all) {
+            outboxService.publish(ENTITY, r.getId(), RestaurantEventPayloads.version(r),
+                    "RestaurantSnapshot", RestaurantEventPayloads.visibility(r));
+        }
+        return all.size();
     }
 
     // --------------------------------------------------------------- helpers
