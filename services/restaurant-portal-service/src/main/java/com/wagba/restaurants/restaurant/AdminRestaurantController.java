@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.UUID;
 
 /** SuperAdmin only: the rule for /admin/** lives in SecurityConfig. */
@@ -65,5 +66,11 @@ public class AdminRestaurantController {
     // the admin id always comes from the token
     private static UUID adminId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
+    }
+
+    /** Sends the current state of every restaurant as events, for services that started late. */
+    @PostMapping("/republish")
+    public Map<String, Integer> republish() {
+        return Map.of("restaurants", service.republishAll());
     }
 }
