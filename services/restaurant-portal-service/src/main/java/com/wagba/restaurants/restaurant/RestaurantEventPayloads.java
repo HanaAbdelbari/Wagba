@@ -29,15 +29,13 @@ public final class RestaurantEventPayloads {
         p.put("currency", r.getCurrency());
         p.put("status", r.getStatus().name());
         p.put("acceptingOrders", r.isAcceptingOrders());
+        p.put("ownerSuspended", r.isOwnerSuspended());
         return p;
     }
 
+    /** The same full picture as every other restaurant event, so a consumer never merges partial events. */
     public static Map<String, Object> availability(Restaurant r) {
-        Map<String, Object> p = new LinkedHashMap<>();
-        p.put("restaurantId", r.getId().toString());
-        p.put("acceptingOrders", r.isAcceptingOrders());
-        p.put("status", r.getStatus().name());
-        return p;
+        return snapshot(r);
     }
 
     /** Snapshot plus the review details, so Notifications can write to the owner without calling back. */
