@@ -43,4 +43,15 @@ public final class OrderSpecifications {
         }
         return spec;
     }
+
+    /** What a restaurant may see: orders that were PAID, optionally in one status. */
+    public static Specification<Order> forRestaurant(UUID restaurantId, OrderStatus status) {
+        Specification<Order> spec = (root, q, cb) -> cb.and(
+                cb.equal(root.get("restaurantId"), restaurantId),
+                cb.isNotNull(root.get("paidAt")));
+        if (status != null) {
+            spec = spec.and((root, q, cb) -> cb.equal(root.get("status"), status));
+        }
+        return spec;
+    }
 }
