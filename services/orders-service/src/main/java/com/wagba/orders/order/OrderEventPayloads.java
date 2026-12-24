@@ -79,4 +79,26 @@ public final class OrderEventPayloads {
         p.put("refundAmountMinor", o.isPaid() ? o.getTotalMinor() : 0L);
         return p;
     }
+
+    /** For accepted, rejected, preparing, ready and completed. No phone and no address. */
+    public static Map<String, Object> statusChanged(Order o, OrderStatus previous, OrderSource by, String reason) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("orderId", o.getId().toString());
+        p.put("orderNumber", o.getOrderNumber());
+        p.put("customerId", o.getCustomerId().toString());
+        p.put("restaurantId", o.getRestaurantId().toString());
+        p.put("restaurantName", o.getRestaurantName());
+        p.put("previousStatus", previous.name());
+        p.put("status", o.getStatus().name());
+        p.put("changedBy", by.name());
+        p.put("reason", reason);
+        p.put("paid", o.isPaid());
+        p.put("paidAt", o.getPaidAt() == null ? null : o.getPaidAt().toString());
+        p.put("currency", o.getCurrency());
+        p.put("totalMinor", o.getTotalMinor());
+        if (o.getStatus() == OrderStatus.Rejected) {
+            p.put("refundAmountMinor", o.isPaid() ? o.getTotalMinor() : 0L); // Payments starts the refund from this
+        }
+        return p;
+    }
 }
