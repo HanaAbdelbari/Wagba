@@ -1,0 +1,105 @@
+### Logins
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "customer1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("customer", response.body.accessToken); %}
+
+###
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{ "email": "owner1@wagba.test", "password": "Passw0rd123" }
+
+> {% client.global.set("owner1", response.body.accessToken); %}
+
+### An order (this is the one that goes all the way)
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan36-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid", response.body.id); %}
+
+### 1) Not paid yet: the restaurant cannot see it (expect 404)
+GET http://localhost:5004/restaurant/orders/{{oid}}
+Authorization: Bearer {{owner1}}
+
+# >>> Section A of docs/kan36-test-data.sql: mark this order as PAID (payments do not exist yet) <<<
+
+### 2) Now it shows in the list (expect the order, status AwaitingRestaurantAcceptance, recipientName Hana)
+GET http://localhost:5004/restaurants/{{rid}}/orders
+Authorization: Bearer {{owner1}}
+
+### 3) Its details, with the lines and the address
+GET http://localhost:5004/restaurant/orders/{{oid}}
+Authorization: Bearer {{owner1}}
+
+### 4) Accept (expect 200, Accepted)
+POST http://localhost:5004/restaurant/orders/{{oid}}/accept
+Authorization: Bearer {{owner1}}
+
+### 5) Accept again (expect 200, nothing changes)
+POST http://localhost:5004/restaurant/orders/{{oid}}/accept
+Authorization: Bearer {{owner1}}
+
+### 6) Complete before it is ready (expect 409 "Only a ready order can be completed")
+POST http://localhost:5004/restaurant/orders/{{oid}}/complete
+Authorization: Bearer {{owner1}}
+
+### 7) The kitchen works
+POST http://localhost:5004/restaurant/orders/{{oid}}/start-preparation
+Authorization: Bearer {{owner1}}
+
+###
+POST http://localhost:5004/restaurant/orders/{{oid}}/mark-ready
+Authorization: Bearer {{owner1}}
+
+###
+POST http://localhost:5004/restaurant/orders/{{oid}}/complete
+Authorization: Bearer {{owner1}}
+
+### 8) The customer follows it: Completed, and a timeline with source Restaurant
+GET http://localhost:5004/orders/{{oid}}/timeline
+Authorization: Bearer {{customer}}
+
+### 9) A second order, to reject
+POST http://localhost:5004/orders
+Authorization: Bearer {{customer}}
+Idempotency-Key: kan36-{{$uuid}}
+Content-Type: application/json
+
+{ "restaurantId": "{{rid}}", "items": [ { "itemId": "{{item}}", "quantity": 1, "optionIds": ["{{large}}"] } ],
+  "deliveryAddress": { "recipientName": "Hana", "phone": "+201001112233", "addressLine": "5 Nile Street" } }
+
+> {% client.global.set("oid2", response.body.id); %}
+
+### >>> Section A again, for this order (oid2) <<<
+
+### 10) Reject without a reason (expect 400)
+POST http://localhost:5004/restaurant/orders/{{oid2}}/reject
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{}
+
+### 11) Reject with a reason (expect 200, Rejected)
+POST http://localhost:5004/restaurant/orders/{{oid2}}/reject
+Authorization: Bearer {{owner1}}
+Content-Type: application/json
+
+{ "reason": "We ran out of dough" }
+
+### 12) The customer sees the reason (expect status Rejected and cancellationReason)
+GET http://localhost:5004/orders/{{oid2}}
+Authorization: Bearer {{customer}}
+
+### 13) A customer cannot use the dashboard (expect 403)
+GET http://localhost:5004/restaurants/{{rid}}/orders
+Authorization: Bearer {{customer}}
+
+# >>> Section B of docs/kan36-test-data.sql: the events that were recorded <<<
