@@ -41,3 +41,16 @@ A consumer that wants every order event binds its queue to `order.#`.
 | `wagba.outbox.publisher-enabled` | switch the publisher and the cleanup off (the integration tests do) |
 | `wagba.outbox.poll-interval-ms`, `wagba.outbox.batch-size` | how often and how many events are sent per round |
 | `wagba.outbox.retention-days` | how long published events are kept |
+
+## Restaurant dashboard (RestaurantUser, own restaurants only)
+| Endpoint | What it does |
+|---|---|
+| `GET /restaurants/{restaurantId}/orders` | the PAID orders of the restaurant (filter `status`, pagination) |
+| `GET /restaurant/orders/{id}` | one order with its lines and the delivery address |
+| `POST /restaurant/orders/{id}/accept` | AwaitingRestaurantAcceptance to Accepted (not allowed while the restaurant is suspended) |
+| `POST /restaurant/orders/{id}/reject` | AwaitingRestaurantAcceptance to Rejected, body `{ "reason": "..." }` is required, the event asks Payments for a refund |
+| `POST /restaurant/orders/{id}/start-preparation` | Accepted to Preparing |
+| `POST /restaurant/orders/{id}/mark-ready` | Preparing to Ready |
+| `POST /restaurant/orders/{id}/complete` | Ready to Completed |
+
+A restaurant never sees an order that was not paid. Repeating an action answers 200 and changes nothing. An action out of order, or on an order the customer cancelled, answers 409.
