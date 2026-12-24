@@ -105,4 +105,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         pd.setTitle("Order not found");
         return pd;
     }
+
+    @ExceptionHandler(RestaurantNotFoundException.class)
+    public ProblemDetail handleRestaurantNotFoundForOwner(RestaurantNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Restaurant not found");
+        return pd;
+    }
+
+    @ExceptionHandler(RestaurantNotActiveException.class)
+    public ProblemDetail handleRestaurantNotActive(RestaurantNotActiveException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Restaurant is not active");
+        return pd;
+    }
 }
