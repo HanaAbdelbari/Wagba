@@ -21,6 +21,7 @@ Every message has the same envelope:
 | `aggregateVersion` | the version of the order after the change: a consumer ignores an event older than what it already knows |
 | `payload` | the details (no phone number and no address) |
 
+
 | Event | Routing key | When | Status |
 |---|---|---|---|
 | OrderCreated | `order.created` | an order was placed | done |
@@ -31,6 +32,9 @@ Every message has the same envelope:
 | OrderPreparing | `order.preparing` | preparation started | KAN-36 |
 | OrderReady | `order.ready` | ready for delivery | KAN-36 |
 | OrderCompleted | `order.completed` | delivered | KAN-36 |
+| OrderConfirmed | `order.confirmed` | payment succeeded and the order goes to the restaurant | done |
+| OrderPaymentFailed | `order.payment.failed` | the payment failed: the customer may retry or cancel | done |
+| OrderRefundRequested | `order.refund.requested` | money was collected that the order cannot keep (the payment arrived after the cancellation, the amount did not match, or the order is unknown). The order itself is NOT changed. Payload: `orderId`, `paymentId`, `amountMinor`, `currency`, `reason` | done |
 
 A consumer that wants every order event binds its queue to `order.#`.
 
