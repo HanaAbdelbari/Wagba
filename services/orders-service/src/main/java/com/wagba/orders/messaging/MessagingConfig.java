@@ -50,4 +50,33 @@ public class MessagingConfig {
                                                      DirectExchange deadLetterExchange) {
         return BindingBuilder.bind(dlq).to(deadLetterExchange).with(RESTAURANT_EVENTS_QUEUE);
     }
+
+    @Bean
+    public Queue paymentEventsQueue() {
+        return QueueBuilder.durable(PAYMENT_EVENTS_QUEUE)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .deadLetterRoutingKey(PAYMENT_EVENTS_QUEUE)
+                .build();
+    }
+
+    @Bean
+    public Queue paymentEventsDeadLetterQueue() {
+        return QueueBuilder.durable(PAYMENT_EVENTS_DLQ).build();
+    }
+
+    @Bean
+    public Binding paymentSucceededBinding(@Qualifier("paymentEventsQueue") Queue queue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(queue).to(eventsExchange).with("payment.succeeded");
+    }
+
+    @Bean
+    public Binding paymentFailedBinding(@Qualifier("paymentEventsQueue") Queue queue, TopicExchange eventsExchange) {
+        return BindingBuilder.bind(queue).to(eventsExchange).with("payment.failed");
+    }
+
+    @Bean
+    public Binding paymentEventsDeadLetterBinding(@Qualifier("paymentEventsDeadLetterQueue") Queue dlq,
+                                                  DirectExchange deadLetterExchange) {
+        return BindingBuilder.bind(dlq).to(deadLetterExchange).with(PAYMENT_EVENTS_QUEUE);
+    }
 }
