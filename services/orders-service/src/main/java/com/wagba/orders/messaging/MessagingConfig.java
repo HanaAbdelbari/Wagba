@@ -16,6 +16,8 @@ public class MessagingConfig {
     public static final String RESTAURANT_EVENTS_QUEUE = "orders-service.restaurant-events";
     public static final String RESTAURANT_EVENTS_DLQ = RESTAURANT_EVENTS_QUEUE + ".dlq";
     public static final String DEAD_LETTER_EXCHANGE = "wagba.events.dlx";
+    public static final String PAYMENT_EVENTS_QUEUE = "orders-service.payment-events";
+    public static final String PAYMENT_EVENTS_DLQ = PAYMENT_EVENTS_QUEUE + ".dlq";
 
     @Bean
     public DirectExchange deadLetterExchange() {
