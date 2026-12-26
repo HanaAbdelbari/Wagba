@@ -101,4 +101,56 @@ public final class OrderEventPayloads {
         }
         return p;
     }
+
+    /** Payment succeeded and the order goes to the restaurant. */
+    public static Map<String, Object> confirmed(Order o, OrderStatus previous, UUID paymentId) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("orderId", o.getId().toString());
+        p.put("orderNumber", o.getOrderNumber());
+        p.put("customerId", o.getCustomerId().toString());
+        p.put("restaurantId", o.getRestaurantId().toString());
+        p.put("restaurantName", o.getRestaurantName());
+        p.put("previousStatus", previous.name());
+        p.put("status", o.getStatus().name());
+        p.put("paymentId", paymentId.toString());
+        p.put("currency", o.getCurrency());
+        p.put("totalMinor", o.getTotalMinor());
+        p.put("paidAt", o.getPaidAt() == null ? null : o.getPaidAt().toString());
+        return p;
+    }
+
+    /** The payment failed: the customer may try again or cancel. */
+    public static Map<String, Object> paymentFailed(Order o, UUID paymentId, String failureCode, String reason) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("orderId", o.getId().toString());
+        p.put("orderNumber", o.getOrderNumber());
+        p.put("customerId", o.getCustomerId().toString());
+        p.put("restaurantName", o.getRestaurantName());
+        p.put("status", o.getStatus().name());
+        p.put("paymentId", paymentId.toString());
+        p.put("failureCode", failureCode);
+        p.put("reason", reason);
+        p.put("totalMinor", o.getTotalMinor());
+        p.put("currency", o.getCurrency());
+        p.put("paymentExpiresAt", o.getPaymentExpiresAt().toString());
+        return p;
+    }
+
+    /**
+     * Money was collected that the order cannot keep: Payments must pay it back.
+     * The order may be null (unknown to this service) or in any status: it is not changed.
+     */
+    public static Map<String, Object> refundRequested(UUID orderId, UUID paymentId, long amountMinor,
+                                                      String currency, String reason, Order orderOrNull) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("orderId", orderId.toString());
+        p.put("orderNumber", orderOrNull == null ? null : orderOrNull.getOrderNumber());
+        p.put("customerId", orderOrNull == null ? null : orderOrNull.getCustomerId().toString());
+        p.put("orderStatus", orderOrNull == null ? null : orderOrNull.getStatus().name());
+        p.put("paymentId", paymentId.toString());
+        p.put("amountMinor", amountMinor);
+        p.put("currency", currency);
+        p.put("reason", reason);
+        return p;
+    }
 }
