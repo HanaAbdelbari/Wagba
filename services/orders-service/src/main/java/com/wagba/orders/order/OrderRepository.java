@@ -25,13 +25,12 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
     @Query("select o from Order o where o.id = :id")
     Optional<Order> findByIdForUpdate(@Param("id") UUID id);
 
-    /** Unpaid orders whose payment window is over. SKIP LOCKED: two instances never take the same row. */
+    /** Ids only, without a lock: each order is then locked and checked again inside its own transaction. */
     @Query(value = """
-            SELECT * FROM orders
-            WHERE status = 'PendingPayment' AND payment_expires_at <= :now
-            ORDER BY payment_expires_at
-            LIMIT :limit
-            FOR UPDATE SKIP LOCKED
-            """, nativeQuery = true)
-    List<Order> lockExpiredPayments(@Param("now") Instant now, @Param("limit") int limit);
+        SELECT id FROM orders
+        WHERE status = 'PendingPayment' AND payment_expires_at <= :now
+        ORDER BY payment_expires_at
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<UUID> findExpiredPaymentIds(@Param("now") Instant now, @Param("limit") int limit);
 }
