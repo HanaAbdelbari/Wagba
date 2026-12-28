@@ -58,3 +58,18 @@ A consumer that wants every order event binds its queue to `order.#`.
 | `POST /restaurant/orders/{id}/complete` | Ready to Completed |
 
 A restaurant never sees an order that was not paid. Repeating an action answers 200 and changes nothing. An action out of order, or on an order the customer cancelled, answers 409.
+
+## Payment timeout
+An order must be paid within `wagba.orders.payment-window-minutes` (15 by default). A background job runs every minute and cancels every `PendingPayment` order whose payment deadline has passed:
+
+- the order becomes `Cancelled` with the reason "Payment window expired", the timeline row has source `System` (no user), and an `OrderCancelled` event is published (`cancelledBy = System`, `paid = false`, `refundAmountMinor = 0`)
+- every order is handled in its own transaction and its row is locked first, then checked again: a payment result or a customer cancellation arriving at the same moment cannot both win
+- an order that was paid, an order whose payment failed, and an order that is already cancelled are never touched
+- a payment that arrives after the cancellation does not reopen the order: it produces an `OrderRefundRequested` event (see "Events consumed")
+
+| Property | Meaning |
+|---|---|
+| `wagba.payment-timeout.enabled` | switch the job off (the integration tests do) |
+| `wagba.payment-timeout.interval-ms` | time between runs, 60000 by default |
+| `wagba.payment-timeout.initial-delay-ms` | wait after startup before the first run, 30000 by default |
+| `wagba.payment-timeout.batch-size` | orders handled per round, 100 by default. A full round that made progress is followed by another one, up to 10 rounds per run |
