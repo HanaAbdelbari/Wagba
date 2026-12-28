@@ -3,6 +3,7 @@ package com.wagba.orders.order;
 import com.wagba.orders.common.PageResponse;
 import com.wagba.orders.order.dto.AdminOrderResponse;
 import com.wagba.orders.order.dto.AdminOrderSummaryResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/admin/orders")
 @RequiredArgsConstructor
+@Tag(name = "Admin - Orders")
 public class AdminOrderController {
 
     private final OrderQueryService queries;

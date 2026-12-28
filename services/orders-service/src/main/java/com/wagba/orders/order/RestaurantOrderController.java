@@ -4,6 +4,7 @@ import com.wagba.orders.common.PageResponse;
 import com.wagba.orders.order.dto.OrderResponse;
 import com.wagba.orders.order.dto.RejectOrderRequest;
 import com.wagba.orders.order.dto.RestaurantOrderSummaryResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,6 +21,7 @@ import java.util.UUID;
 /** The restaurant dashboard. RestaurantUser only (SecurityConfig); ownership is checked in the services. */
 @RestController
 @RequiredArgsConstructor
+@Tag(name = "Restaurant dashboard")
 public class RestaurantOrderController {
 
     private final RestaurantOrderQueryService queries;

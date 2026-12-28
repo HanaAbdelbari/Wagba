@@ -36,6 +36,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // a customer's own orders: placing, reading, cancelling.
                         // A restaurant owner may also order food with the same account.
                         .requestMatchers("/orders", "/orders/**").hasAnyRole("Customer", "RestaurantUser")

@@ -2,6 +2,8 @@ package com.wagba.orders.order;
 
 import com.wagba.orders.common.PageResponse;
 import com.wagba.orders.order.dto.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/orders")
 @RequiredArgsConstructor
+@Tag(name = "Orders (customer)")
 public class OrderController {
 
     private final OrderCreationService creation;
@@ -31,6 +34,10 @@ public class OrderController {
 
     /** 201 for a new order, 200 (with Idempotent-Replayed: true) when the same request was already placed. */
     @PostMapping
+    @Operation(summary = "Place an order",
+            description = "Prices come from the restaurant catalog, never from the request. Send a unique "
+                    + "Idempotency-Key: a retry with the same key and body returns the same order (200, header "
+                    + "Idempotent-Replayed), the same key with a different body is a 409.")
     public ResponseEntity<OrderResponse> create(@AuthenticationPrincipal Jwt jwt,
                                                 @RequestHeader("Idempotency-Key") String idempotencyKey,
                                                 @Valid @RequestBody CreateOrderRequest request) {
