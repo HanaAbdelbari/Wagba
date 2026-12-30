@@ -20,6 +20,7 @@
         <module>services/users-service</module>
         <module>services/restaurant-portal-service</module>
         <module>services/orders-service</module>
+        <module>services/payment-gateway-simulator</module>
     </modules>
 
     <properties>
